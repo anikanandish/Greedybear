@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from sqlalchemy import select
 
 from app.db import Event, ObservedIP, SessionLocal, create_tables
+from app.geoip import enrich_ip
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -30,9 +31,25 @@ def process_event(payload: dict) -> None:
             select(ObservedIP).where(ObservedIP.src_ip == payload["src_ip"])
         )
         if ip_record is None:
-            ip_record = ObservedIP(src_ip=payload["src_ip"], hit_count=0, status="observed")
+            ip_record = ObservedIP(
+                src_ip=payload["src_ip"],
+                hit_count=0,
+                status="observed",
+                country=None,
+                asn=None,
+            )
             session.add(ip_record)
             session.flush()
+
+        # Enrich new IPs and retry later if earlier lookups had no data.
+        if ip_record.country in (None, "", "Unknown") or ip_record.asn in (
+            None,
+            "",
+            "Unknown",
+        ):
+            details = enrich_ip(payload["src_ip"])
+            ip_record.country = details["country"]
+            ip_record.asn = details["asn"]
 
         session.add(
             Event(

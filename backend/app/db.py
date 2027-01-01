@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine
+from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 # Look for .env at the repository root, even when commands run from backend/.
@@ -30,6 +30,8 @@ class ObservedIP(Base):
     src_ip: Mapped[str] = mapped_column(String(45), unique=True, index=True)
     hit_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="observed", nullable=False)
+    country: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    asn: Mapped[str | None] = mapped_column(String(256), nullable=True)
 
 
 class Event(Base):
@@ -51,5 +53,16 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def create_tables() -> None:
-    """Create tables for a fresh local development database."""
+    """Create tables and add enrichment columns to an existing local database."""
     Base.metadata.create_all(bind=engine)
+    # create_all does not change existing tables, so add these columns safely
+    # when upgrading a database created during the earlier development steps.
+    with engine.begin() as connection:
+        connection.execute(text(
+            "ALTER TABLE observed_ips "
+            "ADD COLUMN IF NOT EXISTS country VARCHAR(128)"
+        ))
+        connection.execute(text(
+            "ALTER TABLE observed_ips "
+            "ADD COLUMN IF NOT EXISTS asn VARCHAR(256)"
+        ))

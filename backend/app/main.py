@@ -76,3 +76,20 @@ def scanner_feed() -> str:
 def attacker_feed() -> str:
     """Return IPs with three or more events as plain text."""
     return feed_for_status("attacker")
+
+
+@app.get("/api/v1/feeds/ip/details")
+def ip_details() -> list[dict[str, int | str | None]]:
+    """Return the stored classification and enrichment for every observed IP."""
+    with SessionLocal() as session:
+        records = session.scalars(select(ObservedIP).order_by(ObservedIP.id)).all()
+        return [
+            {
+                "src_ip": record.src_ip,
+                "status": record.status,
+                "hit_count": record.hit_count,
+                "country": record.country,
+                "asn": record.asn,
+            }
+            for record in records
+        ]
