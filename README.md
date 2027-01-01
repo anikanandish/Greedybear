@@ -27,7 +27,8 @@ cp .env.example .env
 
 Edit your `.env` file and insert your configurations:
 ```env
-DATABASE_URL=postgresql://user:password@localhost:5432/honeybear
+DATABASE_URL=postgresql://honeybear:honeybear_dev@localhost:5432/honeybear
+REDIS_URL=redis://localhost:6379/0
 MAXMIND_LICENSE_KEY=your_maxmind_key
 API_SECRET_KEY=your_super_secret_jwt_key
 ```
@@ -35,7 +36,7 @@ API_SECRET_KEY=your_super_secret_jwt_key
 ### 2. Spin Up Infrastructure
 Use Docker Compose to launch your database and queue layers:
 ```bash
-docker-compose up -d postgres redis
+docker compose up -d postgres redis
 ```
 
 ### 3. Install Backend Dependencies & Run
@@ -52,7 +53,7 @@ Run the API and the background log worker:
 uvicorn app.main:app --reload --port 8000
 
 # Terminal 2: Start the background log processor
-python app/worker.py
+python -m app.worker
 ```
 
 ---
